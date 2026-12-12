@@ -330,9 +330,10 @@ export function createFeedHub({
 
   /**
    * A browser tab (or the engine's always-on universe) started showing these instruments, in
-   * `mode`. New ones go on Main. One already subscribed in a poorer mode is upgraded.
+   * `mode`. New ones go on Main. One already subscribed in a poorer mode is upgraded. `names`,
+   * by key, labels instruments that have no name yet, for the Live Feed page.
    */
-  function acquire(instruments: Instrument[], mode: FeedMode = "ticker") {
+  function acquire(instruments: Instrument[], mode: FeedMode = "ticker", names?: Readonly<Record<string, string>>) {
     const added: Instrument[] = [];
     const upgraded: Line[] = [];
     let onMain = countOn(main);
@@ -342,6 +343,7 @@ export function createFeedHub({
       if (line) {
         cancelRelease(line);
         line.tabs += 1;
+        line.name ??= cleanName(names?.[key]);
         if (MODE_RANK[mode] > MODE_RANK[line.mode]) {
           line.mode = mode;
           upgraded.push(line);
@@ -352,7 +354,7 @@ export function createFeedHub({
         log(`full (${MAX_INSTRUMENTS_PER_CONNECTION} instruments); not subscribing ${key}`, main);
         continue;
       }
-      lines.set(key, { instrument, connection: main, mode, name: null, tabs: 1, pinned: false, releaseAt: null });
+      lines.set(key, { instrument, connection: main, mode, name: cleanName(names?.[key]), tabs: 1, pinned: false, releaseAt: null });
       onMain += 1;
       added.push(instrument);
     }

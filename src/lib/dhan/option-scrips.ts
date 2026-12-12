@@ -124,12 +124,12 @@ export function filterOptionScrips(text: string, today: string): FilteredOptionS
   };
 }
 
-/** An index future from Dhan's instrument file, as the engine records it. */
+/** A future from Dhan's instrument file (index or commodity), as the engine records it. */
 export interface IndexFutureRow {
   security_id: string;
-  /** "NSE" or "BSE". */
+  /** "NSE" or "BSE" for index futures, "MCX" for commodities. */
   exchange: string;
-  /** e.g. "NIFTY". */
+  /** e.g. "NIFTY" or "CRUDEOIL". */
   underlying: string;
   display_name: string;
   /** "YYYY-MM-DD". */
@@ -143,23 +143,33 @@ export interface IndexFutureRow {
  * apart from the options file, whose readers assume every row is an option.
  */
 export function filterIndexFutures(text: string, today: string): IndexFutureRow[] {
+  return filterFutures(text, today, "FUTIDX", "D", OPTION_EXCHANGES);
+}
+
+/** Unexpired MCX commodity futures (FUTCOM), nearest expiry first per underlying. */
+export function filterCommodityFutures(text: string, today: string): IndexFutureRow[] {
+  return filterFutures(text, today, "FUTCOM", "M", new Set(["MCX"]));
+}
+
+function filterFutures(text: string, today: string, instrument: string, segment: string, exchanges: Set<string>): IndexFutureRow[] {
   const lines = text.split(/\r?\n/);
   const names = (lines[0] ?? "").split(",");
   const col = Object.fromEntries(REQUIRED_COLUMNS.map((name) => [name, names.indexOf(name)])) as Record<Column, number>;
   if (Object.values(col).some((index) => index === -1)) return [];
 
   const rows: IndexFutureRow[] = [];
+  const marker = `,${instrument},`;
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
     // Cheap test first: the file has well over a hundred thousand rows and only a few futures.
-    if (!line || !line.includes(",FUTIDX,")) continue;
+    if (!line || !line.includes(marker)) continue;
     const fields = line.split(",");
     if (fields.length !== names.length) continue;
     const expiry = fields[col.SM_EXPIRY_DATE];
     if (
-      fields[col.INSTRUMENT] !== "FUTIDX" ||
-      fields[col.SEGMENT] !== "D" ||
-      !OPTION_EXCHANGES.has(fields[col.EXCH_ID]) ||
+      fields[col.INSTRUMENT] !== instrument ||
+      fields[col.SEGMENT] !== segment ||
+      !exchanges.has(fields[col.EXCH_ID]) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(expiry) ||
       expiry < today
     ) {

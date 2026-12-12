@@ -26,12 +26,14 @@ import { getParquetStore } from "../lib/db/parquet-store.ts";
 import { getOptionChain } from "../lib/dhan/api.ts";
 import { getDhanCredentials, getTokenStore } from "../lib/dhan/config.ts";
 import { INDEX } from "../lib/dhan/instruments.ts";
+import { COMMODITY_FUTURES_PARQUET } from "../lib/dhan/option-scrips-store.ts";
 import { createDepthFeed } from "./recording/depth-feed.ts";
 import { chainView, createLiveSideData, depthView } from "./replay/side-data.ts";
 import { createDecisionJob } from "./decide/job.ts";
 import { createOfiJob } from "./replay/ofi-job.ts";
 import { createDecisionLab } from "./decide/lab.ts";
 import { loadMoveProfile } from "./trading/move-history.ts";
+import { createCommodityRecorder } from "./recording/commodities.ts";
 import { createFuturesSource } from "./recording/futures.ts";
 import { createRecorder } from "./recording/recorder.ts";
 import { createDecisionProviders } from "./trading/decision.ts";
@@ -280,6 +282,31 @@ const recorder = createRecorder({
 });
 if (!config.recordOptionChain) recorderLog.info("option chain snapshots off (ENGINE_RECORD_OPTION_CHAIN)");
 
+// The commodity recorder: the nearest MCX futures on the main feed through MCX's hours on weekdays.
+const commodityLog = logs.logger("commodities");
+const commodities = createCommodityRecorder({
+  log: commodityLog,
+  health,
+  now: clock.now,
+  istDate: calendar.istDate,
+  hub: () => feeds.liveHub(),
+  journal: {
+    control(kind, data, at, connection) {
+      liveSides.addControl(kind, data, at);
+      journal.control(kind, data, at, connection);
+    },
+  },
+  loadFutures: createFuturesSource({
+    store: parquet,
+    log: commodityLog,
+    now: clock.now,
+    table: COMMODITY_FUTURES_PARQUET,
+    exchange: "MCX",
+    segment: "MCX_COMM",
+    what: "commodity futures",
+  }),
+});
+
 const dhan = createDhanWatch({
   log: logs.logger("dhan"),
   health,
@@ -333,6 +360,7 @@ function status(): EngineStatus {
     replayBlocked: feeds.replayBlocked(),
     ofiReplay: true,
     recorder: recorder.status(),
+    commodities: commodities.status(),
     tradingHalt: trader.halted(),
     tradingLive: trader.live(),
   };
@@ -429,6 +457,7 @@ async function start() {
       feeds.tick();
       trader.tick();
       recorder.tick();
+      commodities.tick();
       decisions.tick();
       ofiReplay.tick();
       metrics.gauge("api.clients", server.clients);
@@ -457,6 +486,7 @@ async function stop(reason: string, code = 0) {
   // Before the feed goes: the run's tables are saved and its log closed.
   await trader.stop().catch((error: unknown) => log.error("trading did not stop cleanly", { error: String(error) }));
   recorder.shutdown();
+  commodities.shutdown();
   decisions.shutdown();
   ofiReplay.shutdown();
   feeds.shutdown();

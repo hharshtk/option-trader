@@ -455,6 +455,28 @@ export interface RecorderStatus {
   };
 }
 
+/**
+ * The commodity recorder: the nearest MCX futures of each recorded commodity, streamed in Full
+ * mode on the main feed through MCX's hours on weekdays.
+ */
+export interface CommodityStatus {
+  /** idle: outside the window; loading: fetching contracts; waiting: can't record (see note). */
+  state: "idle" | "loading" | "recording" | "waiting";
+  note: string;
+  /** The IST date being recorded, or null when idle. */
+  date: string | null;
+  /** Today's window (15 minutes before MCX opens to 23:59 IST) until it has passed. */
+  window: { start: number; end: number } | null;
+  commodities: {
+    /** Dhan's underlying symbol, e.g. "CRUDEOIL". */
+    name: string;
+    futures: { key: string; name: string; expiry: string }[];
+    problem: string | null;
+  }[];
+  /** Instruments it holds on the main feed (Full mode). */
+  instruments: number;
+}
+
 export interface EngineStatus {
   protocol: number;
   /** Git commit the engine runs, with -dirty for uncommitted changes, or "unknown". */
@@ -486,6 +508,8 @@ export interface EngineStatus {
   ofiReplay?: boolean;
   /** Absent from engines older than the recorder. */
   recorder?: RecorderStatus;
+  /** Engines before the commodity recorder don't send it. */
+  commodities?: CommodityStatus;
   /** Set while paper trading is stopped for the day (the daily loss limit, losses in a row, or by hand), with why and when. */
   tradingHalt?: { reason: string; at: number; source: "live" | "replay" } | null;
   /** Set while live trading is on, or real positions are held, or something at Dhan needs a look. Absent from older engines. */

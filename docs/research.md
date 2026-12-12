@@ -16,6 +16,7 @@ What data there is for building and testing strategies, where it lives, and what
 | 1-minute candles: NIFTY, India VIX, BANKNIFTY, FINNIFTY and the NIFTY and BANKNIFTY stocks (63 instruments) | November 2025 onwards | `history/candles-1m/YYYY-MM.parquet` in the file store | Price, volume, breadth, momentum, volatility and time-of-day features over a year |
 | Journal: every raw feed frame | From 16 November 2026 | `data/engine/journal/<date>.bin` | Tick-level checks, replays, and from 18 November order-book and option features. The session summary turns NIFTY's futures and options into per-minute series (`derivatives`): open interest, who traded, the book, near-the-money call and put open interest, the straddle |
 | 20-level depth and option chain snapshots | From 18 November 2026 | `<date>.depth.bin`, `<date>.chain.bin` beside the journal | Order-book and IV/OI features. Replays read them at their position; the journal session carries them per minute (`derivatives.book`, `derivatives.chain`), see [engine.md](engine.md#replay) |
+| MCX futures: the two nearest of crude oil, gold mini, natural gas and silver mini, Full mode, 08:45–23:59 IST on weekdays | From the first engine run with the [commodity recorder](engine.md#commodity-recording) (on dev, a few minutes of 26 November 2026 by hand before that) | The main journal; `instruments` records with `exchange: "MCX"` name the contracts | Nothing reads them yet. Gaps wherever a replay ran during MCX hours |
 
 Order-book data can't be downloaded later: it exists only from the day it was recorded.
 

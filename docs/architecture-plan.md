@@ -55,7 +55,7 @@ Ordered by how much they block the target architecture.
 13. **Dated dependencies and account setup.**
     - The access token is self-generated, valid 24 hours and renewed by hand, which doesn't work for an unattended process.
     - The Data API plan, which the streaming modes depend on, expires 2026-12-16.
-    - Trading commodities or currency needs those segments activated on the Dhan account, and it hasn't been checked whether the data plan covers their feeds.
+    - Trading commodities or currency needs those segments activated on the Dhan account. Checked 26 Nov 2026: commodity (MCX) is active and the data plan streams it (live socket, quotes with depth, minute candles, option chains); currency is not active. MCX futures are recorded since then ([engine.md](engine.md#commodity-recording)).
 
 ## Target architecture
 

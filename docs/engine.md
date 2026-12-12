@@ -139,6 +139,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://140.245.240.9/v1/status
 | Health | Each component, its state, the reason and when it changed |
 | Journal | Today's file, its size, frames, events and gaps written by this run, last write, write latency p99, any disk backlog, and the recorded days |
 | Dhan feed | The always-on universe and its size; sockets used of 5, each socket's state (with the reason when stopped or reconnecting), instruments, frames and last tick; open tabs, pinned instruments, and whether raw frames are being recorded |
+| Commodity recording | Which MCX futures the [commodity recorder](#commodity-recording) holds on the main feed, its window and any problem |
 | Dhan account | Token source (Redis or `.env.local`) and expiry, Data API plan and its end date, active segments, last profile check, clock offset from Dhan |
 | Market sessions | Each segment: open, pre-open or closed, today's holiday, the next session in IST |
 | Process | Git version, host, pid, Node version, start time, memory, CPU, event-loop delay p99 |
@@ -412,11 +413,28 @@ Indices carry no volume, so Ticker is enough for them. An instrument listed twic
 
 **Size.** Full mode on the constituents and options, plus depth, makes the main journal several times larger than in Quote mode, and the depth file may well be bigger still. Measure the first full day on the Engine page; compression and upload to S3 are the next step, and the disk has about 85 GB free.
 
+### Commodity recording
+
+[commodities.ts](../src/engine/recording/commodities.ts) records MCX futures, added on 26 Nov 2026 at the owner's request: the Dhan account has the commodity segment, and the data plan streams it. It is recording only: nothing trades commodities, and nothing reads them yet.
+
+| What | Detail |
+|---|---|
+| Which | The two nearest futures of crude oil, gold mini, natural gas and silver mini (`COMMODITIES` in commodities.ts, Dhan's symbols `CRUDEOIL`, `GOLDM`, `NATURALGAS`, `SILVERM`), so a roll to the next month is recorded on both sides |
+| When | Weekdays from 08:45 IST, 15 minutes before MCX opens, to 23:59. MCX closes at 23:30, or 23:55 from November to March while the US is on standard time; the window covers both and stays within the IST date, so the evening lands in that day's journal file |
+| Where | The main socket, in Full mode (last trade, volume, OI, 5-level depth), into the main journal. Each contract gets an `instruments` record with `exchange: "MCX"`, `underlying` the commodity, its name, expiry and lot size |
+| Contracts | Each download of Dhan's instrument file also writes unexpired MCX futures to `instruments/commodity-futures.parquet`. Missing or older than the day, it is downloaded again, at most every 10 minutes |
+
+- **The main socket, not one of its own.** Prod and a dev engine use four of Dhan's five sockets during NSE hours. A commodity socket on each would make six, and Dhan would cut the oldest, possibly prod's main socket that the live pilot trades on.
+- **Not in the session calendar.** Every segment in [calendar.json](../config/engine/calendar.json) blocks replays while it is open or about to open, and MCX is open until nearly midnight, so the hours are in commodities.ts. MCX holidays aren't listed: on one the contracts are held and nothing arrives.
+- **Replays pause it.** A replay swaps the live feed out, so nothing is recorded until it comes back, and the panel says "Paused". Prod's journal is the recording that is kept, so replay on dev, or after 23:59.
+- **Visible** on the Engine page's **Commodity recording** panel. Live prices are on the Live Feed page, named by contract ("CRUDEOIL DEC FUT"); its **MCX** switch shows commodities alone. A commodity with no contracts turns the `commodities` health component amber and is retried every 2 minutes.
+- **NIFTY readings ignore them.** Breadth counts only equities, and the futures and options series read only NIFTY's contracts. They show up as Futures rows in a day's instrument list.
+
 ## Session calendar
 
 [config/engine/calendar.json](../config/engine/calendar.json) holds trading hours per segment and exchange holidays; [session-calendar.ts](../src/engine/market/session-calendar.ts) answers questions about it.
 
-- **Segments:** `IDX_I`, `NSE_EQ` (with pre-open 09:00–09:08) and `NSE_FNO`, all 09:15–15:30 IST.
+- **Segments:** `IDX_I`, `NSE_EQ` (with pre-open 09:00–09:08) and `NSE_FNO`, all 09:15–15:30 IST. MCX is left out on purpose: every segment here blocks replays while it is open, so the [commodity recorder](#commodity-recording) keeps MCX's hours itself.
 - **Holidays:** NSE's 16 trading holidays for 2026, including the 15 January closure added later.
 - **Time zone:** all times are IST from a fixed +05:30 offset, so nothing depends on the server's time zone (the VM runs in UTC). Journal and log files are named by IST date.
 - **Special sessions:** Muhurat trading (8 November 2026) is listed without times, so it counts as closed. Fill in `open` and `close` from NSE's circular to trade it.
@@ -441,7 +459,7 @@ src/engine/
   journal/                journal format (encode/decode), writer, and the session reader behind the Session view
   market/universe.ts      always-on universe from config/engine/universe.json
   trading/                paper trading: trader, strategy, decision gate, paper fills, contracts, run log, Parquet tables
-  recording/              research recorder: NIFTY and BANKNIFTY futures and option windows on the main feed, 20-level depth socket, option chain snapshots
+  recording/              research recorder: NIFTY and BANKNIFTY futures and option windows on the main feed, 20-level depth socket, option chain snapshots; commodity recorder: MCX futures on the main feed
   api/feed-routes.ts      quote stream, Live Feed stream and actions
   telemetry/              logger, log file, metrics, health, telemetry hub, process stats, ring buffer
 src/lib/engine/protocol.ts    types shared by engine and web (the web imports only this and trading.ts)
