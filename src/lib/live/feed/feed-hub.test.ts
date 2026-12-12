@@ -100,6 +100,17 @@ test("app pages subscribe on Main and release after the grace period", () => {
   );
 });
 
+test("acquire can name instruments that have no name yet, and never renames one", () => {
+  const { hub } = setup();
+  hub.acquire([NIFTY], "ticker", { "IDX_I:13": "NIFTY 50" });
+  hub.acquire([BANKNIFTY]);
+  hub.acquire([BANKNIFTY], "ticker", { "IDX_I:25": "  NIFTY   BANK " });
+  hub.acquire([NIFTY], "ticker", { "IDX_I:13": "Something else" });
+  const name = (key: string) => hub.health().instruments.find((instrument) => instrument.key === key)?.name;
+  assert.equal(name("IDX_I:13"), "NIFTY 50");
+  assert.equal(name("IDX_I:25"), "NIFTY BANK");
+});
+
 test("acquiring in a richer mode upgrades the instrument; a poorer mode never downgrades it", () => {
   const { hub, sockets } = setup();
   hub.acquire([NIFTY]);

@@ -1,6 +1,7 @@
-// The index futures the recorder streams, from the index futures table that the daily download of
-// Dhan's instrument file writes (instruments/index-futures.parquet). A live day whose table is
-// missing or older than the day downloads the file again, at most every 10 minutes.
+// The futures the recorders stream, from a futures table that the daily download of Dhan's
+// instrument file writes: index futures (instruments/index-futures.parquet) by default, or MCX
+// commodity futures (instruments/commodity-futures.parquet) for the commodity recorder. A live day
+// whose table is missing or older than the day downloads the file again, at most every 10 minutes.
 
 import type { ParquetStore } from "../../lib/db/parquet-store.ts";
 import { downloadOptionScrips, INDEX_FUTURES_PARQUET } from "../../lib/dhan/option-scrips-store.ts";
@@ -29,20 +30,32 @@ export function createFuturesSource({
   log,
   now,
   download = downloadOptionScrips,
+  table: file = INDEX_FUTURES_PARQUET,
+  exchange = "NSE",
+  segment = "NSE_FNO",
+  what = "index futures",
 }: {
   store: ParquetStore;
   log: Logger;
   now: () => number;
   download?: () => Promise<unknown>;
+  /** The futures table to read. */
+  table?: string;
+  /** Rows of this exchange only ("NSE", or "MCX" for commodities). */
+  exchange?: string;
+  /** The feed segment of those futures, for their feed keys. */
+  segment?: string;
+  /** What the table holds, for logs and problems. */
+  what?: string;
 }) {
   let lastDownloadAt = 0;
 
   const read = (marketDate: string, underlying: string) =>
     store
       .query<FutureRow>(
-        (table) => `SELECT security_id, display_name, expiry, lot_size, trading_date FROM ${table(INDEX_FUTURES_PARQUET)}
-                    WHERE exchange = 'NSE' AND underlying = $underlying AND expiry >= $marketDate ORDER BY expiry`,
-        { marketDate, underlying },
+        (table) => `SELECT security_id, display_name, expiry, lot_size, trading_date FROM ${table(file)}
+                    WHERE exchange = $exchange AND underlying = $underlying AND expiry >= $marketDate ORDER BY expiry`,
+        { marketDate, underlying, exchange },
       )
       .catch(() => [] as FutureRow[]);
 
@@ -53,7 +66,7 @@ export function createFuturesSource({
       lastDownloadAt = now();
       try {
         await download();
-        log.info("downloaded Dhan's instrument file for today's index futures");
+        log.info(`downloaded Dhan's instrument file for today's ${what}`);
         rows = await read(marketDate, underlying);
       } catch (error) {
         log.warn(`Couldn't download Dhan's instrument file: ${error instanceof Error ? error.message : String(error)}`);
@@ -61,14 +74,14 @@ export function createFuturesSource({
     }
     const futures = rows.map((row) => ({
       securityId: String(row.security_id),
-      feedKey: `NSE_FNO:${row.security_id}`,
+      feedKey: `${segment}:${row.security_id}`,
       name: row.display_name,
       expiry: row.expiry,
       lotSize: Number(row.lot_size),
     }));
     return {
       futures,
-      problem: futures.length === 0 ? `No ${underlying} futures in the index futures table; it is written by each download of Dhan's instrument file` : null,
+      problem: futures.length === 0 ? `No ${underlying} futures in the ${what} table; it is written by each download of Dhan's instrument file` : null,
     };
   };
 }

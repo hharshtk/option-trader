@@ -10,7 +10,13 @@ import {
   type OptionScripsInfo,
 } from "./option-contracts.ts";
 import { getParquetStore } from "../db/parquet-store.ts";
-import { filterIndexFutures, filterOptionScrips, SCRIP_MASTER_URL, type OptionScripSummary } from "./option-scrips.ts";
+import {
+  filterCommodityFutures,
+  filterIndexFutures,
+  filterOptionScrips,
+  SCRIP_MASTER_URL,
+  type OptionScripSummary,
+} from "./option-scrips.ts";
 
 // Settings → Download option instruments: fetch Dhan's instrument master from its CDN (a public
 // file, so it uses neither the access token nor the API rate limits), keep the options, and
@@ -25,6 +31,8 @@ export const OPTION_SCRIPS_PARQUET = "instruments/options-scrip-master.parquet";
 const META_KEY = "instruments/options-scrip-master.json";
 /** Unexpired index futures from the same file, for the engine's recorder. One row per contract. */
 export const INDEX_FUTURES_PARQUET = "instruments/index-futures.parquet";
+/** Unexpired MCX commodity futures from the same file, for the engine's commodity recorder. Same columns. */
+export const COMMODITY_FUTURES_PARQUET = "instruments/commodity-futures.parquet";
 const INDEX_FUTURES_COLUMNS = {
   security_id: "VARCHAR",
   exchange: "VARCHAR",
@@ -52,6 +60,8 @@ export interface OptionScripsMeta extends OptionScripSummary {
   bytes: number;
   /** Index futures saved to INDEX_FUTURES_PARQUET; absent from downloads made before they were. */
   indexFutures?: number;
+  /** Commodity futures saved to COMMODITY_FUTURES_PARQUET; absent from downloads made before they were. */
+  commodityFutures?: number;
 }
 
 const istDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
@@ -128,6 +138,7 @@ async function download(): Promise<OptionScripsMeta> {
   const text = await response.text();
   const { csv, summary } = filterOptionScrips(text, tradingDate);
   const futures = filterIndexFutures(text, tradingDate);
+  const commodityFutures = filterCommodityFutures(text, tradingDate);
   if (summary.optionRows === 0) throw new Error("Dhan's instrument file had no unexpired options; kept the previous file");
 
   const lastModified = response.headers.get("last-modified");
@@ -159,13 +170,18 @@ async function download(): Promise<OptionScripsMeta> {
   });
   meta.bytes = parquet.byteLength;
 
-  // Futures are a side table: a failure here mustn't cost the options, which trading needs.
-  if (futures.length > 0) {
+  // Futures are side tables: a failure here mustn't cost the options, which trading needs.
+  const sides = [
+    { file: INDEX_FUTURES_PARQUET, rows: futures, what: "index futures", count: "indexFutures" },
+    { file: COMMODITY_FUTURES_PARQUET, rows: commodityFutures, what: "commodity futures", count: "commodityFutures" },
+  ] as const;
+  for (const side of sides) {
+    if (side.rows.length === 0) continue;
     try {
-      await getParquetStore().write(INDEX_FUTURES_PARQUET, INDEX_FUTURES_COLUMNS, futures.map((row) => ({ ...row, trading_date: tradingDate })));
-      meta.indexFutures = futures.length;
+      await getParquetStore().write(side.file, INDEX_FUTURES_COLUMNS, side.rows.map((row) => ({ ...row, trading_date: tradingDate })));
+      meta[side.count] = side.rows.length;
     } catch (error) {
-      console.warn("Couldn't save the index futures from Dhan's instrument file.", error);
+      console.warn(`Couldn't save the ${side.what} from Dhan's instrument file.`, error);
     }
   }
 

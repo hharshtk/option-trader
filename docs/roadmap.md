@@ -38,6 +38,7 @@ Newest first.
 
 | Date | What | Where |
 |---|---|---|
+| 26 Nov 2026 | Commodity recording: the two nearest MCX futures of crude oil, gold mini, natural gas and silver mini, on the main socket in Full mode, 08:45–23:59 IST on weekdays, with an Engine page panel. Recording only. The owner chose it knowing it fails the constitution's first check (it doesn't serve NIFTY prediction yet) | [engine.md](engine.md#commodity-recording) |
 | 23 Nov 2026 | Breadth + 5-level OFI: Breadth thrust only when the future's five-level order-flow imbalance agrees, read the same way live, in replay and in the decision lab; followable on paper, graded from 25 Nov 2026 | [pulse.md](pulse.md#signal-lab), [trading.md](trading.md#using-it) |
 | 23 Nov 2026 | Recorded-day comparison of Breadth thrust with five-level futures OFI, using the frozen 15-minute experiment | [Strategies](trading.md#using-it) |
 | 22 Nov 2026 | Live pilot: one real lot at Dhan copying the paper book, switched on for one day at a time on Strategies, a stop at Dhan, Dhan's P&L exit at the daily loss limit, checks against Dhan's positions; only the main engine places orders. Ahead of the go-live gate, by the constitution's amendment | [trading.md](trading.md#live-pilot), [constitution.md](constitution.md#6-going-live) |

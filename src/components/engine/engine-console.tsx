@@ -140,6 +140,8 @@ function Overview({
 
       {status.recorder && <RecorderPanel recorder={status.recorder} now={status.now} />}
 
+      {status.commodities && <CommodityPanel commodities={status.commodities} />}
+
       <Panel title="Dhan account">
         <dl>
           <StatRow label="Access token" value={status.token.source === "redis" ? "From Redis (Settings page)" : status.token.source === "env" ? "From .env.local" : "None"} />
@@ -431,6 +433,49 @@ function RecorderPanel({ recorder, now }: { recorder: NonNullable<EngineStatus["
           }
         />
         {chain.file?.date && <StatRow label={<span className="pl-3 font-mono">{chain.file.date}.chain.bin</span>} value={bytes(chain.file.bytes)} />}
+      </dl>
+    </Panel>
+  );
+}
+
+/** The commodity recorder: which MCX futures it holds on the main feed. Live prices are on the Live Feed page. */
+function CommodityPanel({ commodities }: { commodities: NonNullable<EngineStatus["commodities"]> }) {
+  return (
+    <Panel title="Commodity recording" meta="MCX futures, full mode, on the main feed">
+      <dl>
+        <StatRow
+          label="State"
+          value={
+            <span className="inline-flex items-start gap-1.5">
+              <span className="mt-1.5">
+                <StatusDot tone={RECORDER_TONE[commodities.state]} />
+              </span>
+              <span>
+                {commodities.state}
+                <span className="text-muted"> · {commodities.note}</span>
+              </span>
+            </span>
+          }
+        />
+        {commodities.window && (
+          <StatRow
+            label="Window"
+            value={`${istTime.format(new Date(commodities.window.start)).slice(0, 5)}–${istTime.format(new Date(commodities.window.end)).slice(0, 5)} IST`}
+          />
+        )}
+        {commodities.commodities.map((commodity) => (
+          <StatRow
+            key={commodity.name}
+            label={commodity.name}
+            value={
+              <span>
+                {commodity.futures.length > 0 ? commodity.futures.map((future) => future.name).join(", ") : "no contracts yet"}
+                {commodity.problem && <span className="text-warn"> · {commodity.problem}</span>}
+              </span>
+            }
+          />
+        ))}
+        <StatRow label="On the main feed" value={`${quantity.format(commodities.instruments)} instruments in full mode`} />
       </dl>
     </Panel>
   );

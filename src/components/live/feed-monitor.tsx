@@ -49,6 +49,8 @@ const KEY_PATTERN = /([A-Za-z_]+:\d+)\s*$/;
 type Names = Record<string, string>;
 type Link = "connecting" | "open" | "retrying" | "closed";
 type Filter = "all" | "market" | "connection";
+/** Which exchange's instruments the page shows: MCX is commodities, NSE everything else. */
+type Market = "both" | "nse" | "mcx";
 
 const inputClass =
   "mt-1 h-7 w-full rounded-sm border border-line-strong bg-canvas px-2 text-body focus-visible:border-accent";
@@ -106,6 +108,7 @@ export function FeedMonitor({ catalog }: { catalog: CatalogEntry[] }) {
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [frozen, setFrozen] = useState<FeedEvent[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [market, setMarket] = useState<Market>("both");
   const [target, setTarget] = useState<string>(String(MAIN_CONNECTION));
   const [adding, setAdding] = useState(false);
   const addInput = useRef<HTMLInputElement>(null);
@@ -166,6 +169,7 @@ export function FeedMonitor({ catalog }: { catalog: CatalogEntry[] }) {
   return (
     <FeedClockContext value={(health as EngineFeedHealth | null)?.clock}>
       <PageHeader title="Live Feed" meta={<FeedStatusButton link={link} health={health} />}>
+        <SegmentedControl label="Show market" options={MARKETS} value={market} onChange={setMarket} />
         <button
           type="button"
           className={buttonClass}
@@ -203,15 +207,21 @@ export function FeedMonitor({ catalog }: { catalog: CatalogEntry[] }) {
             <EmptyState>Waiting for the server…</EmptyState>
           </Panel>
         )}
-        {connections.map((connection) => (
-          <ConnectionPanel
-            key={connection.id}
-            connection={connection}
-            instruments={(health?.instruments ?? []).filter((instrument) => instrument.connection === connection.id)}
-            names={names}
-            onAdd={() => openForm(String(connection.id))}
-          />
-        ))}
+        {connections.map((connection) => {
+          const all = (health?.instruments ?? []).filter((instrument) => instrument.connection === connection.id);
+          const shown = all.filter((instrument) => inMarket(instrument.key, market));
+          return (
+            <ConnectionPanel
+              key={connection.id}
+              connection={connection}
+              instruments={shown}
+              hidden={all.length - shown.length}
+              market={market}
+              names={names}
+              onAdd={() => openForm(String(connection.id))}
+            />
+          );
+        })}
         <Panel
           title="Events"
           meta={
@@ -221,7 +231,7 @@ export function FeedMonitor({ catalog }: { catalog: CatalogEntry[] }) {
           }
           action={
             <>
-              <FilterControl value={filter} onChange={setFilter} />
+              <SegmentedControl label="Show events" options={FILTERS} value={filter} onChange={setFilter} />
               <button
                 type="button"
                 className={buttonClass}
@@ -244,7 +254,7 @@ export function FeedMonitor({ catalog }: { catalog: CatalogEntry[] }) {
           }
           flush
         >
-          <EventLog events={frozen ?? events} filter={filter} names={names} connectionNames={connectionNames} />
+          <EventLog events={frozen ?? events} filter={filter} market={market} names={names} connectionNames={connectionNames} />
         </Panel>
       </div>
     </FeedClockContext>
@@ -477,11 +487,17 @@ function stateView(state: FeedState, now: number | null): { tone: "up" | "down" 
 function ConnectionPanel({
   connection,
   instruments,
+  hidden,
+  market,
   names,
   onAdd,
 }: {
   connection: FeedConnection;
+  /** The instruments the market switch shows. */
   instruments: FeedInstrument[];
+  /** How many more the switch hides. */
+  hidden: number;
+  market: Market;
   names: Names;
   onAdd: () => void;
 }) {
@@ -575,13 +591,20 @@ function ConnectionPanel({
       {!expanded ? null : instruments.length === 0 ? (
         <div className="p-3">
           <EmptyState>
-            {connection.main
-              ? "Nothing subscribed. Open a page with live prices, or add an instrument."
-              : "No instruments yet. Use Add to put one on this connection."}
+            {hidden > 0
+              ? `No ${MARKET_LABELS[market]} instruments here. Switch to Both to see its ${plural(hidden, "instrument")}.`
+              : connection.main
+                ? "Nothing subscribed. Open a page with live prices, or add an instrument."
+                : "No instruments yet. Use Add to put one on this connection."}
           </EmptyState>
         </div>
       ) : (
         <div id={`connection-${connection.id}`}>
+          {hidden > 0 && (
+            <p className="border-b border-line px-3 py-1.5 text-label text-muted">
+              Showing {MARKET_LABELS[market]} only · {plural(hidden, "other instrument")} hidden
+            </p>
+          )}
           <DataTable
             caption={`Instruments streaming on ${connection.name}`}
             columns={["Instrument", "LTP", "Day change", "Updated", ""]}
@@ -650,13 +673,37 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "connection", label: "Connection" },
 ];
 
-function FilterControl({ value, onChange }: { value: Filter; onChange: (value: Filter) => void }) {
+const MARKETS: { value: Market; label: string; title: string }[] = [
+  { value: "both", label: "Both", title: "Every instrument" },
+  { value: "nse", label: "NSE", title: "Indices, stocks, futures and options (NSE, and BSE if added)" },
+  { value: "mcx", label: "MCX", title: "Commodity futures" },
+];
+const MARKET_LABELS: Record<Market, string> = { both: "", nse: "NSE", mcx: "MCX" };
+
+const isCommodity = (key: string) => key.startsWith("MCX_COMM:");
+
+function inMarket(key: string, market: Market) {
+  return market === "both" || isCommodity(key) === (market === "mcx");
+}
+
+function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string; title?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
   return (
-    <div role="group" aria-label="Show events" className="flex rounded-sm border border-line-strong">
-      {FILTERS.map((option) => (
+    <div role="group" aria-label={label} className="flex rounded-sm border border-line-strong">
+      {options.map((option) => (
         <button
           key={option.value}
           type="button"
+          title={option.title}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className="h-6.5 px-2 text-label text-muted not-first:border-l not-first:border-line-strong hover:text-fg aria-pressed:bg-raised aria-pressed:text-fg"
@@ -672,19 +719,35 @@ function isMarketData(event: FeedEvent) {
   return event.type === "packet" && MARKET_PACKETS.has(event.packet.kind);
 }
 
+/** The instruments an event is about; null for socket and feed events, which every market shows. */
+function eventKeys(event: FeedEvent): string[] | null {
+  if (event.type === "packet") return "key" in event.packet && event.packet.key ? [event.packet.key] : null;
+  if (event.type === "subscribe" || event.type === "unsubscribe") return event.keys;
+  return null;
+}
+
+function eventInMarket(event: FeedEvent, market: Market) {
+  if (market === "both") return true;
+  const keys = eventKeys(event);
+  return keys === null || keys.some((key) => inMarket(key, market));
+}
+
 const EventLog = memo(function EventLog({
   events,
   filter,
+  market,
   names,
   connectionNames,
 }: {
   events: FeedEvent[];
   filter: Filter;
+  market: Market;
   names: Names;
   connectionNames: Record<number, string>;
 }) {
-  const matching =
-    filter === "all" ? events : events.filter((event) => isMarketData(event) === (filter === "market"));
+  const matching = events.filter(
+    (event) => (filter === "all" || isMarketData(event) === (filter === "market")) && eventInMarket(event, market),
+  );
   const visible = matching.slice(-VISIBLE_EVENTS).reverse();
 
   if (visible.length === 0) {
