@@ -12,13 +12,14 @@ import type {
   TelemetryTopic,
 } from "@/lib/engine/protocol";
 import type { TradingStatus, TradingUpdate } from "@/lib/engine/trading";
+import { monitoringEnabled, useMonitoring } from "./monitoring";
 
 const BASE = "/api/engine/v1";
 const MAX_LOGS = 2_000;
 const RETRY_MS = 2_000;
 const SLOW_RETRY_MS = 15_000;
 
-export type EngineLink = "connecting" | "open" | "offline" | "unconfigured";
+export type EngineLink = "disabled" | "connecting" | "open" | "offline" | "unconfigured";
 
 export interface EngineTelemetry {
   link: EngineLink;
@@ -57,6 +58,8 @@ const INITIAL: EngineTelemetry = {
   logs: [],
   dropped: 0,
 };
+
+const DISABLED: EngineTelemetry = { ...INITIAL, link: "disabled" };
 
 function reduce(state: EngineTelemetry, action: Action): EngineTelemetry {
   switch (action.type) {
@@ -116,6 +119,7 @@ const CLOSE_DELAY_MS = 2_000;
 const channels = new Map<string, Channel>();
 
 function openChannel(topicKey: string): Channel {
+  const controller = new AbortController();
   let source: EventSource | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let lastSeq = 0;
@@ -129,6 +133,7 @@ function openChannel(topicKey: string): Channel {
     listeners: new Set(),
     close() {
       disposed = true;
+      controller.abort();
       clearTimeout(retry);
       source?.close();
       source = null;
@@ -149,7 +154,7 @@ function openChannel(topicKey: string): Channel {
     if (loadingTrading || disposed) return;
     loadingTrading = true;
     try {
-      const response = await fetch(`${BASE}/trading`, { cache: "no-store" });
+      const response = await fetch(`${BASE}/trading`, { cache: "no-store", signal: controller.signal });
       if (response.ok && !disposed) {
         const full = (await response.json()) as TradingStatus;
         heldLists = full.listsRevision;
@@ -178,7 +183,7 @@ function openChannel(topicKey: string): Channel {
   // EventSource can't see the HTTP status, so ask the proxy why the stream failed.
   async function diagnose() {
     try {
-      const response = await fetch(`${BASE}/status`, { cache: "no-store" });
+      const response = await fetch(`${BASE}/status`, { cache: "no-store", signal: controller.signal });
       if (response.ok) return { link: "offline" as const, error: "Telemetry stream dropped", retryMs: RETRY_MS };
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (response.status === 501) return { link: "unconfigured" as const, error: body.error ?? null, retryMs: SLOW_RETRY_MS };
@@ -250,25 +255,29 @@ function subscribeChannel(topicKey: string, listener: () => void) {
   return () => {
     subscribed.listeners.delete(listener);
     if (subscribed.listeners.size > 0) return;
-    subscribed.closeTimer = setTimeout(() => {
+    const close = () => {
       if (subscribed.listeners.size > 0 || channels.get(topicKey) !== subscribed) return;
       subscribed.close();
       channels.delete(topicKey);
-    }, CLOSE_DELAY_MS);
+    };
+    if (monitoringEnabled()) subscribed.closeTimer = setTimeout(close, CLOSE_DELAY_MS);
+    else close();
   };
 }
 
-const serverSnapshot = () => INITIAL;
+const serverSnapshot = () => DISABLED;
+const noSubscription = () => () => {};
 
 /**
  * Streams the engine's telemetry through the signed-in proxy. Components asking for the same
  * topics share one EventSource per tab.
  */
 export function useEngineTelemetry(topics: readonly TelemetryTopic[]): EngineTelemetry {
+  const enabled = useMonitoring();
   const topicKey = topics.join(",");
   const subscribe = useCallback((listener: () => void) => subscribeChannel(topicKey, listener), [topicKey]);
   const snapshot = useCallback(() => channels.get(topicKey)?.state ?? INITIAL, [topicKey]);
-  return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  return useSyncExternalStore(enabled ? subscribe : noSubscription, enabled ? snapshot : serverSnapshot, serverSnapshot);
 }
 
 /** True when the stream is open but no status arrived for a while: the engine is hung or gone. */

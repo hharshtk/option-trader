@@ -38,6 +38,7 @@ const NAV: NavItem[][] = [
     { href: "/options-chain", label: "Options Chain", icon: OptionsChainIcon, built: true },
     { href: "/pulse", label: "Pulse", icon: PulseIcon, built: true },
     { href: "/strategies", label: "Strategies", icon: StrategiesIcon, built: true },
+    { href: "/spreads", label: "Paper spreads", icon: PositionsIcon, built: true },
   ],
   [
     { href: "/orders", label: "Orders", icon: OrdersIcon, built: true },

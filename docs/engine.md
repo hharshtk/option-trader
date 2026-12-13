@@ -43,6 +43,8 @@ Today the engine monitors itself and the Dhan account, **owns the live Dhan feed
 
 ## Running it
 
+**Settings → Legacy engine → Monitor the legacy engine** switches browser monitoring on. It defaults to off and is shared across tabs in that browser. When off, the browser skips engine telemetry and status retries, and Engine, Pulse, Strategies and Activity offer the switch instead of loading their data. The header says **Engine alerts off**. Live trading and halt alerts require monitoring. This preference leaves server trading, market quotes, the recorder and Paper spreads unchanged. Turning it off does not close positions or stop orders.
+
 | Command | What it does |
 |---|---|
 | `npm run engine` | Starts the engine with `.env.local`. Use this on days you record |

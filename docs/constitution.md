@@ -34,7 +34,7 @@ Replay plays a recorded day through the same loop, to check and debug it. The de
 - **Not a backtester or strategy builder.** It has no date-range runs with settings to tweak, no indicator catalogs, no strategy stores and no form-driven rule editors. Tradetron, AlgoTest and Streak do that already. This app's edge is live data they don't have, and AI reading it. Earlier work of that kind is parked on the branch `research-and-strategy-store`.
 - **Not a collection of knobs.** A setting is added only when the loop can't run without it, never just to explore.
 - **Not a tuning machine.** Nothing is fitted to past days to make a result look good.
-- **Long options only.** It buys calls and puts. Option selling, spreads and futures trading stay out until an amendment adds them.
+- **Long options only.** It buys calls and puts. The sole paper exception is the separate [spread experiment](paper-spreads.md) approved on 13 Dec 2026. Futures trading stays out.
 - **Not live trading, beyond a one-lot pilot.** See [Going live](#6-going-live).
 
 ## 4. Principles
@@ -90,3 +90,4 @@ Only the owner changes this document. Each amendment records what changed, when 
 |---|---|---|
 | 19 Nov 2026 | Written | A date-range backtester was proposed and rejected as drift from live prediction, the second such proposal after the research center and strategy store were parked on 18 Nov 2026 |
 | 22 Nov 2026 | §3 and §6: a one-lot live pilot, allowed before the go-live gate, with fixed limits | The owner chose to trade real money from 23 Nov 2026 and accepted the risk, knowing the gate isn't met: 4 live paper sessions of the 20 it asks for, nothing yet ahead of a coin flip after charges, Dhan's P&L exit and kill switch not set |
+| 13 Dec 2026 | The owner authorized a separate, forward-only paper engine to test new signals and defined-risk NIFTY option spreads with short legs before Decision API proof. The live button stays locked with readiness checks. This exception permits no broker orders and leaves §6 unchanged. | The owner wants to compare results after costs without changing the existing trader. |

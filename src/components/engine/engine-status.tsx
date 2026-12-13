@@ -34,7 +34,7 @@ export const VIEW_LABEL: Record<EngineView, string> = {
 
 /** One word for the engine's state, combining the link and the engine's own health. */
 export function engineView(telemetry: EngineTelemetry, now: number | null): EngineView {
-  if (telemetry.link === "unconfigured") return "unconfigured";
+  if (telemetry.link === "disabled" || telemetry.link === "unconfigured") return "unconfigured";
   if (telemetry.link === "offline" || isStale(telemetry, now)) return "offline";
   if (!telemetry.status) return "connecting";
   return telemetry.status.overall satisfies HealthState;
@@ -54,6 +54,13 @@ export function engineSummary(telemetry: EngineTelemetry, view: EngineView) {
 export function EngineStatus() {
   const telemetry = useEngineTelemetry(TOPICS);
   const now = useNow();
+  if (telemetry.link === "disabled") {
+    return (
+      <Link href="/settings" className="shrink-0 text-label text-muted hover:text-fg" title="Enable legacy engine monitoring in Settings">
+        Engine alerts off
+      </Link>
+    );
+  }
   const view = engineView(telemetry, now);
   const replay = view === "offline" || view === "unconfigured" ? null : telemetry.status?.replay;
   const summary = engineSummary(telemetry, view);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { logout } from "@/app/login/actions";
+import { MonitoringSetting } from "@/components/engine/monitoring";
 import { TokenExpiry } from "@/components/shell/freshness";
 import {
   buttonClass,
@@ -120,25 +121,28 @@ async function Settings() {
           </div>
         </Panel>
 
-        <Panel title="Dhan account">
-          {profile.ok ? (
-            <dl>
-              <StatRow label="Active segments" value={segments.join(", ") || "None"} />
-              <StatRow label="DDPI" value={profile.value.ddpi} />
-              <StatRow label="MTF" value={profile.value.mtf} />
-              <StatRow
-                label="Data API plan"
-                value={
-                  profile.value.dataPlan === "Active"
-                    ? `Active until ${profile.value.dataValidity}`
-                    : "Not subscribed"
-                }
-              />
-            </dl>
-          ) : (
-            <EmptyState>Account details load once the Dhan connection works.</EmptyState>
-          )}
-        </Panel>
+        <div className="space-y-3">
+          <MonitoringSetting />
+          <Panel title="Dhan account">
+            {profile.ok ? (
+              <dl>
+                <StatRow label="Active segments" value={segments.join(", ") || "None"} />
+                <StatRow label="DDPI" value={profile.value.ddpi} />
+                <StatRow label="MTF" value={profile.value.mtf} />
+                <StatRow
+                  label="Data API plan"
+                  value={
+                    profile.value.dataPlan === "Active"
+                      ? `Active until ${profile.value.dataValidity}`
+                      : "Not subscribed"
+                  }
+                />
+              </dl>
+            ) : (
+              <EmptyState>Account details load once the Dhan connection works.</EmptyState>
+            )}
+          </Panel>
+        </div>
 
         <OptionInstruments meta={scrips.meta} error={scrips.error} location={optionScripsLocation()} />
 

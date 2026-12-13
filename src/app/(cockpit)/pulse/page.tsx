@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LegacyEnginePage } from "@/components/engine/monitoring";
 import { PulseView } from "@/components/insight/pulse-view";
 import { WorkspaceSkeleton } from "@/components/ui";
 import { requireSession } from "@/lib/cockpit";
@@ -16,5 +17,9 @@ export default function PulsePage() {
 
 async function Pulse() {
   await requireSession();
-  return <PulseView />;
+  return (
+    <LegacyEnginePage>
+      <PulseView />
+    </LegacyEnginePage>
+  );
 }

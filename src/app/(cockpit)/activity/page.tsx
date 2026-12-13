@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LegacyEnginePage } from "@/components/engine/monitoring";
 import { ActivityConsole } from "@/components/trading/activity-console";
 import { WorkspaceSkeleton } from "@/components/ui";
 import { requireSession } from "@/lib/cockpit";
@@ -16,5 +17,9 @@ export default function ActivityPage() {
 
 async function Activity() {
   await requireSession();
-  return <ActivityConsole />;
+  return (
+    <LegacyEnginePage>
+      <ActivityConsole />
+    </LegacyEnginePage>
+  );
 }

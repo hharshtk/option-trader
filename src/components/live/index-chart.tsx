@@ -51,7 +51,7 @@ export function IndexChart({ index, name, instrument }: { index: string; name: s
   // or ends.
   const telemetry = useEngineTelemetry(STATUS_TOPIC);
   const replay = telemetry.status?.replay ?? null;
-  const known = telemetry.status !== null || telemetry.link === "offline" || telemetry.link === "unconfigured";
+  const known = telemetry.status !== null || telemetry.link === "disabled" || telemetry.link === "offline" || telemetry.link === "unconfigured";
   const replayKey = !known ? null : replay ? `${replay.date}:${replay.jumps}` : "live";
   const replayAt = useRef<{ date: string; at: number } | null>(null);
   // Declared before the loading effect, so it has the latest position when that runs.

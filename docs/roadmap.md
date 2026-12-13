@@ -38,6 +38,9 @@ Newest first.
 
 | Date | What | Where |
 |---|---|---|
+| 13 Dec 2026 | Paper spreads v2 adds option momentum, 30-minute signed call and put volume, and a neural forecast trained on five-minute outcomes from the live session. Five signals share the original paper risk limits. Each signal links to its research in Strategy results. | [Research and rules](paper-spreads.md#what-v2-measures) |
+| 13 Dec 2026 | Legacy engine monitoring defaults to off in the browser. Settings can restore status updates and alerts without changing the recorder or Paper spreads. | [Engine](engine.md#running-it) |
+| 13 Dec 2026 | Paper spreads, a separate worker for the owner-approved forward experiment. Two signals trade one NIFTY debit spread at a time on fresh market data. Deployment and live-session results are pending. | [Paper spreads](paper-spreads.md) |
 | 26 Nov 2026 | Commodity recording: the two nearest MCX futures of crude oil, gold mini, natural gas and silver mini, on the main socket in Full mode, 08:45–23:59 IST on weekdays, with an Engine page panel. Recording only. The owner chose it knowing it fails the constitution's first check (it doesn't serve NIFTY prediction yet) | [engine.md](engine.md#commodity-recording) |
 | 23 Nov 2026 | Breadth + 5-level OFI: Breadth thrust only when the future's five-level order-flow imbalance agrees, read the same way live, in replay and in the decision lab; followable on paper, graded from 25 Nov 2026 | [pulse.md](pulse.md#signal-lab), [trading.md](trading.md#using-it) |
 | 23 Nov 2026 | Recorded-day comparison of Breadth thrust with five-level futures OFI, using the frozen 15-minute experiment | [Strategies](trading.md#using-it) |
@@ -62,7 +65,7 @@ Decided against; each needs an [amendment](constitution.md#8-amendments) to come
 | Date-range backtester (pick dates and settings, compare setups) | 19 Nov 2026 | Tools like that exist; the app's edge is live data and the decision API |
 | Research center and strategy store | 18 Nov 2026 | Too complicated, and strategy builders exist. Parked on branch `research-and-strategy-store` |
 | A machine-learning model trained now | 19 Nov 2026 | On two days of order books it would memorise them; on a year of candles it only sees price and breadth, which were coin flips |
-| Option selling, spreads, futures trading | 19 Nov 2026 | Long options only, by the constitution |
+| Real option selling, real spreads, futures trading | 19 Nov 2026 | The 13 Dec exception covers only the separate paper spread experiment |
 
 ## Known gaps in the data
 

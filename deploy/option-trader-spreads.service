@@ -1,0 +1,18 @@
+[Unit]
+Description=NIFTY paper spreads
+After=network-online.target option-trader-engine.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/option-trader
+ExecStart=/usr/bin/node --env-file=.env.local src/spread-desk/main.ts
+Restart=on-failure
+RestartSec=10
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
